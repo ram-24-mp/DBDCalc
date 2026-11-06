@@ -201,12 +201,32 @@ if (interval_constant == TRUE) {
   
   core_length = as.numeric(readline(prompt = "Enter Core Length "))
   
-  # intervals and mid-depths for constant thickness
-  n_intervals <- ceiling(core_length / interval_thickness)
+  # --------------------------------------------------
+  # INTERVAL BOUNDARIES, THICKNESSES AND MID-DEPTHS
+  # --------------------------------------------------
   
-  mid_depths <- (seq_len(n_intervals) - 0.5) * interval_thickness
-  # clamp last midpoint to core_length if the last interval is partial
-  mid_depths[mid_depths > core_length] <- (core_length + (core_length - interval_thickness * (n_intervals - 1))) / 2
+  interval_boundaries <- seq(
+    from = 0,
+    to = core_length,
+    by = interval_thickness
+  )
+  
+  # Add the core bottom if the final interval is partial
+  if (tail(interval_boundaries, 1) < core_length) {
+    interval_boundaries <- c(interval_boundaries, core_length)
+  }
+  
+  # Actual thickness of each interval
+  interval_lengths <- diff(interval_boundaries)
+  
+  # Number of intervals
+  n_intervals <- length(interval_lengths)
+  
+  # Mid-depths
+  mid_depths <- (
+    interval_boundaries[-length(interval_boundaries)] +
+      interval_boundaries[-1]
+  ) / 2
   
   DBD_table_rows <- n_intervals
   
@@ -215,8 +235,8 @@ if (interval_constant == TRUE) {
     dim = c(DBD_table_rows, 17),
     dimnames = list(NULL, c(
       "Mid Depth z(i) (cm)", "Wet Weight (g)","Wet Weight Uncertainty (g)", "Dry Weight (g)", "Dry Weight Uncertainty (g)", "Water Weight (g)", "Water Weight Uncertainty (g)",
-      "Water %","Water % Uncertainty (%)", "Estimated Sediment Volume (g/cm^3)", "Estimated Sediment Volume Uncertainty (g/cm^3)",
-      "Estimated Water Volume (g/cm^3)", "Estimated Water Volume Uncertainty (g/cm^3)", "Porosity", "Porosity Uncertainty", "Dry Bulk Density (g/cm^3)", "Dry Bulk Density Uncertainty (g/cm^3)"
+      "Water %","Water % Uncertainty (%)", "Estimated Sediment Volume (cm^3)", "Estimated Sediment Volume Uncertainty (cm^3)",
+      "Estimated Water Volume (cm^3)", "Estimated Water Volume Uncertainty (cm^3)", "Porosity", "Porosity Uncertainty", "Dry Bulk Density (g/cm^3)", "Dry Bulk Density Uncertainty (g/cm^3)"
     ))
   )
   
@@ -227,7 +247,7 @@ if (interval_constant == TRUE) {
   how_many_thick = as.numeric(readline(prompt = "How many different interval thicknesses are used in the core? "))
   
   interval_transitions_list = c()
-  for (i in 1:(how_many_thick - 1)) {
+  for (i in seq_len(max(0, how_many_thick - 1))) {
     interval_transitions_list[i] =
       as.numeric(readline(prompt = paste("Enter interval thickness transition depth ", i, ": ")))
   }
@@ -276,8 +296,8 @@ if (interval_constant == TRUE) {
     dim = c(DBD_table_rows, 17),
     dimnames = list(NULL, c(
       "Mid Depth z(i) (cm)", "Wet Weight (g)","Wet Weight Uncertainty (g)", "Dry Weight (g)", "Dry Weight Uncertainty (g)", "Water Weight (g)", "Water Weight Uncertainty (g)",
-      "Water %","Water % Uncertainty (%)", "Estimated Sediment Volume (g/cm^3)", "Estimated Sediment Volume Uncertainty (g/cm^3)",
-      "Estimated Water Volume (g/cm^3)", "Estimated Water Volume Uncertainty (g/cm^3)", "Porosity", "Porosity Uncertainty", "Dry Bulk Density (g/cm^3)", "Dry Bulk Density Uncertainty (g/cm^3)"
+      "Water %","Water % Uncertainty (%)", "Estimated Sediment Volume (cm^3)", "Estimated Sediment Volume Uncertainty (cm^3)",
+      "Estimated Water Volume (cm^3)", "Estimated Water Volume Uncertainty (cm^3)", "Porosity", "Porosity Uncertainty", "Dry Bulk Density (g/cm^3)", "Dry Bulk Density Uncertainty (g/cm^3)"
     ))
   )
   
@@ -320,70 +340,161 @@ if (wet_weights ==TRUE){
     particle_density_uncer= as.numeric(readline(prompt = "Enter Particle Density Uncertainty (g/cm^3) "))
   }else{
     has_clay = readline(prompt = "Do you have a weight percent clay and organic matter? (True or False) ")
-    if (has_clay==TRUE){
-      clay_per=as.numeric(readline(prompt = "Enter Clay Percentage (%) "))
-      OM_per=as.numeric(readline(prompt = "Enter OM Percentage (%) "))
-      particle_density=2.652+0.216*(clay_per/100)-2.237*(OM_per/100)
-      particle_density_uncer=0.041
+    if (has_clay == TRUE) {
+      
+      clay_per <- as.numeric(readline(
+        prompt = "Enter Clay Percentage (%) "
+      ))
+      
+      OM_per <- as.numeric(readline(
+        prompt = "Enter OM Percentage (%) "
+      ))
+      
+      particle_density <- 2.652 +
+        0.216 * (clay_per/100) -
+        2.237 * (OM_per/100)
+      
+      particle_density_uncer <- 0.041
+      
+    } else {
+      
+      particle_density <- 2.65
+      particle_density_uncer <- 0.1
+      
+      print("Default particle density used: 2.65 g/cm^3")
     }
-    particle_density=2.65
-    print("default Particle Density used, 2.65 g/cm^3")
-    particle_density_uncer=0.1
   }
-  }else{
-    has_particle_density = readline(prompt = "Do you have measured particle densities? (True or False) ")
-    if (has_particle_density==TRUE){
+  
+  } else {
+    
+    has_particle_density <- readline(
+      prompt = "Do you have measured particle densities? (True or False) "
+    )
+    
+    if (has_particle_density == TRUE) {
+      
       print("select particle density data")
-      file_path=file.choose()
-      density_dat=read_excel(file_path, col_names = TRUE, col_types = "numeric", .name_repair = "unique_quiet")
-      DBD_table=cbind(DBD_table, "Particle Density (g/cm^3)", "Particle Density Uncertainty (g/cm^3)")
-      DBD_table[,18]=density_dat[,1]
-      DBD_table[,19]=density_dat[,2]
-    }else{
+      
+      file_path <- file.choose()
+      
+      density_dat <- read_excel(
+        file_path,
+        col_names = TRUE,
+        col_types = "numeric",
+        .name_repair = "unique_quiet"
+      )
+      
+      # Add columns with explicit names
+      DBD_table[["Particle Density (g/cm^3)"]] <- density_dat[[1]]
+      DBD_table[["Particle Density Uncertainty (g/cm^3)"]] <- density_dat[[2]]
+      
+    } else {
+      
       print("select clay and organic matter data")
-      file_path=file.choose()
-      clay_OM_dat=read_excel(file_path, col_names = TRUE, col_types = "numeric", .name_repair = "unique_quiet")
-      DBD_table=cbind(DBD_table, "Particle Density (g/cm^3)", "Particle Density Uncertainty (g/cm^3)", "Clay Weight Percent (%)", "OM Weight Percent (%)")
-      DBD_table[,20]=density_dat[,1]
-      DBD_table[,21]=density_dat[,2]
-      DBD_table[,18]=2.652+0.216*(DBD_table[,20]/100)-2.237*(DBD_table[,21]/100)
-      DBD_table[,19]=0.041
+      
+      file_path <- file.choose()
+      
+      clay_OM_dat <- read_excel(
+        file_path,
+        col_names = TRUE,
+        col_types = "numeric",
+        .name_repair = "unique_quiet"
+      )
+      
+      # Add columns with explicit names
+      DBD_table[["Clay Weight Percent (%)"]] <- clay_OM_dat[[1]]
+      DBD_table[["OM Weight Percent (%)"]] <- clay_OM_dat[[2]]
+      
+      DBD_table[["Particle Density (g/cm^3)"]] <-
+        2.652 +
+        0.216 * (DBD_table[["Clay Weight Percent (%)"]] / 100) -
+        2.237 * (DBD_table[["OM Weight Percent (%)"]] / 100)
+      
+      DBD_table[["Particle Density Uncertainty (g/cm^3)"]] <- 0.041
+      
     }
   }
 
-  DBD_table[,2:5]=mass_dat[,1:4]
-  DBD_table[,6]=DBD_table[,2]-DBD_table[,4]
-  DBD_table[,8]=(DBD_table[,6]/DBD_table[,2])*100
-  if (constant_density==TRUE){
-  DBD_table[,10]=DBD_table[,4]/particle_density
-  }else{
-    DBD_table[,10]=DBD_table[,4]/DBD_table[,18]
-  }
-  DBD_table[,12]=DBD_table[,6]
-  DBD_table[,14]=(DBD_table[,12]/(DBD_table[,10]+DBD_table[,12]))
-  if (constant_density==TRUE){
-    DBD_table[,16]=(1-DBD_table[,14])*particle_density
-  }else{
-    DBD_table[,16]=(1-DBD_table[,14])*DBD_table[,18]
+  # --------------------------------------------------
+  # WET/DRY WEIGHT METHOD: CALCULATIONS
+  # --------------------------------------------------
+  
+  # Load wet and dry mass data
+  DBD_table[,2:5] <- mass_dat[,1:4]
+  
+  # Independent measured quantities
+  W <- DBD_table[,2]
+  sigma_W <- DBD_table[,3]
+  
+  D <- DBD_table[,4]
+  sigma_D <- DBD_table[,5]
+  
+  # Water mass
+  DBD_table[,6] <- W - D
+  
+  # Water mass uncertainty
+  DBD_table[,7] <- sqrt(sigma_W^2 + sigma_D^2)
+  
+  # Water percentage
+  DBD_table[,8] <- ((W-D)/W)*100
+  
+  # Water percentage uncertainty
+  DBD_table[,9] <- 100 * sqrt(
+    (D/W^2 * sigma_W)^2 +
+      (sigma_D/W)^2
+  )
+  
+  # Particle density and uncertainty
+  if (constant_density == TRUE) {
+    
+    rho <- rep(particle_density, length(W))
+    sigma_rho <- rep(particle_density_uncer, length(W))
+    
+  } else {
+    
+    rho <- DBD_table[["Particle Density (g/cm^3)"]]
+    
+    sigma_rho <- DBD_table[["Particle Density Uncertainty (g/cm^3)"]]
+    
   }
   
+  # Sediment volume
+  DBD_table[,10] <- D/rho
   
-  #uncertainties
-  DBD_table[,7]=sqrt(DBD_table[,3]^2+DBD_table[,5]^2)
-  DBD_table[,9]=DBD_table[,8]*sqrt((DBD_table[,7]/DBD_table[,6])^2+(DBD_table[,3]/DBD_table[,2])^2)
-  if (constant_density==TRUE){
-  DBD_table[,11]=DBD_table[,10]*sqrt((DBD_table[,5]/DBD_table[,4])^2+(particle_density_uncer/particle_density)^2)
-  }else{
-    DBD_table[,11]=DBD_table[,10]*sqrt((DBD_table[,5]/DBD_table[,4])^2+(DBD_table[,19]/DBD_table[,18])^2)
-  }
-  DBD_table[,13]=DBD_table[,7]
-  #verify all uncertainties with Brent, but particularly the following two
-  DBD_table[,15]=DBD_table[,14] * (DBD_table[,10]/(DBD_table[,10]+DBD_table[,12])) * sqrt((DBD_table[,11]/DBD_table[,10])^2+(DBD_table[,13]/DBD_table[,12])^2)
-  if (constant_density==TRUE){
-  DBD_table[,17]=DBD_table[,16]*sqrt((DBD_table[,15]/(1-DBD_table[,14]))^2+(particle_density_uncer/particle_density)^2)
-  }else{
-    DBD_table[,17]=DBD_table[,16]*sqrt((DBD_table[,15]/(1-DBD_table[,14]))^2+(DBD_table[,19]/DBD_table[,18])^2)
-  }
+  # Sediment volume uncertainty
+  DBD_table[,11] <- DBD_table[,10] * sqrt(
+    (sigma_D/D)^2 +
+      (sigma_rho/rho)^2
+  )
+  
+  # Water volume (assuming water density = 1 g/cm^3)
+  DBD_table[,12] <- W-D
+  
+  # Water volume uncertainty
+  DBD_table[,13] <- sqrt(sigma_W^2 + sigma_D^2)
+  
+  # Total sediment + water volume
+  T <- D/rho + (W-D)
+  
+  # Porosity
+  DBD_table[,14] <- (W-D)/T
+  
+  # Porosity uncertainty
+  DBD_table[,15] <- sqrt(
+    (D/(rho*T^2) * sigma_W)^2 +
+      (W/(rho*T^2) * sigma_D)^2 +
+      (D*(W-D)/(rho^2*T^2) * sigma_rho)^2
+  )
+  
+  # Dry bulk density
+  DBD_table[,16] <- D/T
+  
+  # Dry bulk density uncertainty
+  DBD_table[,17] <- sqrt(
+    (D/T^2 * sigma_W)^2 +
+      (W/T^2 * sigma_D)^2 +
+      (D^2/(rho^2*T^2) * sigma_rho)^2
+  )
   
 }else{
   DBD_table <- DBD_table[, -c(2,3,6,7,8,9,10,11,12,13), drop = FALSE]
@@ -397,12 +508,14 @@ if (wet_weights ==TRUE){
     DBD_table[, 4:ncol(DBD_table), drop = FALSE]
   )
   DBD_table[,2:3]=mass_dat[,1:2]
-  if(interval_constant==TRUE){
-    DBD_table[,4]=interval_thickness
-  }else{
-    for (i in 1:nrow(DBD_table)){
-      DBD_table[i,4]=boundary_depths[i+1]-boundary_depths[i]
-    }
+  if (interval_constant == TRUE) {
+    
+    DBD_table[,4] <- interval_lengths
+    
+  } else {
+    
+    DBD_table[,4] <- diff(boundary_depths)
+    
   }
   DBD_table[,5]=DBD_table[,4]*surface_area
   DBD_table[,6]=DBD_table[,4]*surface_area_uncer
@@ -417,43 +530,114 @@ if (wet_weights ==TRUE){
     particle_density_uncer= as.numeric(readline(prompt = "Enter Particle Density Uncertainty (g/cm^3) "))
   }else{
     has_clay = readline(prompt = "Do you have a weight percent clay and organic matter? (True or False) ")
-    if (has_clay==TRUE){
-      clay_per=as.numeric(readline(prompt = "Enter Clay Percentage (%) "))
-      OM_per=as.numeric(readline(prompt = "Enter OM Percentage (%) "))
-      particle_density=2.652+0.216*(clay_per/100)-2.237*(OM_per/100)
-      particle_density_uncer=0.041
+    if (has_clay == TRUE) {
+      
+      clay_per <- as.numeric(readline(
+        prompt = "Enter Clay Percentage (%) "
+      ))
+      
+      OM_per <- as.numeric(readline(
+        prompt = "Enter OM Percentage (%) "
+      ))
+      
+      particle_density <- 2.652 +
+        0.216 * (clay_per/100) -
+        2.237 * (OM_per/100)
+      
+      particle_density_uncer <- 0.041
+      
+    } else {
+      
+      particle_density <- 2.65
+      particle_density_uncer <- 0.1
+      
+      print("Default particle density used: 2.65 g/cm^3")
     }
-    particle_density=2.65
-    print("default Particle Density used, 2.65 g/cm^3")
-    particle_density_uncer=0.1
   }
-  }else{
-    has_particle_density = readline(prompt = "Do you have measured particle densities? (True or False) ")
-    if (has_particle_density==TRUE){
-      DBD_table=cbind(DBD_table, "Particle Density (g/cm^3)", "Particle Density Uncertainty (g/cm^3)")
+  } else {
+    
+    has_particle_density <- readline(
+      prompt = "Do you have measured particle densities? (True or False) "
+    )
+    
+    if (has_particle_density == TRUE) {
+      
       print("select particle density data")
-      file_path=file.choose()
-      density_dat=read_excel(file_path, col_names = TRUE, col_types = "numeric", .name_repair = "unique_quiet")
-      DBD_table[,11]=density_dat[,1]
-      DBD_table[,12]=density_dat[,2]
-    }else{
+      
+      file_path <- file.choose()
+      
+      density_dat <- read_excel(
+        file_path,
+        col_names = TRUE,
+        col_types = "numeric",
+        .name_repair = "unique_quiet"
+      )
+      
+      # Particle density MUST occupy columns 11 and 12
+      DBD_table[["Particle Density (g/cm^3)"]] <- density_dat[[1]]
+      
+      DBD_table[["Particle Density Uncertainty (g/cm^3)"]] <- density_dat[[2]]
+      
+    } else {
+      
       print("select clay and organic matter data")
-      file_path=file.choose()
-      clay_OM_dat=read_excel(file_path, col_names = TRUE, col_types = "numeric", .name_repair = "unique_quiet")
-      DBD_table=cbind(DBD_table, "Particle Density (g/cm^3)", "Particle Density Uncertainty (g/cm^3)", "Clay Weight Percent (%)", "OM Weight Percent (%)")
-      DBD_table[,13]=density_dat[,1]
-      DBD_table[,14]=density_dat[,2]
-      DBD_table[,11]=DBD_table[,18]=2.652+0.216*(DBD_table[,13]/100)-2.237*(DBD_table[,14]/100)
-      DBD_table[,12]=0.041
+      
+      file_path <- file.choose()
+      
+      clay_OM_dat <- read_excel(
+        file_path,
+        col_names = TRUE,
+        col_types = "numeric",
+        .name_repair = "unique_quiet"
+      )
+      
+      # Clay and OM occupy columns 13 and 14
+      DBD_table[["Clay Weight Percent (%)"]] <- clay_OM_dat[[1]]
+      
+      DBD_table[["OM Weight Percent (%)"]] <- clay_OM_dat[[2]]
+      
+      # Calculate particle density in columns 11 and 12
+      DBD_table[["Particle Density (g/cm^3)"]] <-
+        2.652 +
+        0.216 * (DBD_table[["Clay Weight Percent (%)"]] / 100) -
+        2.237 * (DBD_table[["OM Weight Percent (%)"]] / 100)
+      
+      DBD_table[["Particle Density Uncertainty (g/cm^3)"]] <- 0.041
+      
     }
   }
-  if (constant_density==TRUE){
-    DBD_table[,7]=1-(DBD_table[,9]/particle_density)
-    DBD_table[,8]=DBD_table[,7]*sqrt((particle_density_uncer/particle_density)^2+(DBD_table[,10]/DBD_table[,9])^2)
-  }else{
-    DBD_table[,7]=1-(DBD_table[,9]/DBD_table[,11])
-    DBD_table[,8]=DBD_table[,7]*sqrt((DBD_table[,12]/DBD_table[,11])^2+(DBD_table[,10]/DBD_table[,9])^2)
-    }
+  # --------------------------------------------------
+  # IDEAL VOLUME METHOD: POROSITY AND UNCERTAINTY
+  # --------------------------------------------------
+  
+  if (constant_density == TRUE) {
+    
+    # Constant particle density
+    DBD_table[,7] <- 1 - (DBD_table[,9] / particle_density)
+    
+    DBD_table[,8] <- (DBD_table[,9] / particle_density) *
+      sqrt(
+        (DBD_table[,10] / DBD_table[,9])^2 +
+          (particle_density_uncer / particle_density)^2
+      )
+    
+  } else {
+    
+    # Variable particle density: retrieve by column name
+    rho <- DBD_table[["Particle Density (g/cm^3)"]]
+    
+    sigma_rho <- DBD_table[["Particle Density Uncertainty (g/cm^3)"]]
+    
+    # Porosity
+    DBD_table[,7] <- 1 - (DBD_table[,9] / rho)
+    
+    # Porosity uncertainty
+    DBD_table[,8] <- (DBD_table[,9] / rho) *
+      sqrt(
+        (DBD_table[,10] / DBD_table[,9])^2 +
+          (sigma_rho / rho)^2
+      )
+  }
   }
 
 # Fill missing uncertainties by bracketing nearest known uncertainty values
@@ -486,38 +670,162 @@ propagate_uncertainty_linear <- function(u) {
   u
 }
 
-# ---- main logic ----
-if ("Dry Bulk Density (g/cm^3)" %in% names(DBD_table) &&
-    anyNA(DBD_table$`Dry Bulk Density (g/cm^3)`)) {
+# --------------------------------------------------
+# INTERPOLATION OF MISSING DBD AND POROSITY VALUES
+# --------------------------------------------------
+
+# Interpolate missing values using the nearest original
+# measured values above and below the missing depth.
+#
+# Uncertainties are propagated assuming independent
+# endpoint measurements.
+
+interpolate_with_uncertainty <- function(value, uncertainty, depth) {
+  
+  n <- length(value)
+  
+  # Preserve indices of original measured values
+  known_indices <- which(!is.na(value) & is.finite(value))
+  
+  for (i in seq_len(n)) {
+    
+    if (!is.na(value[i])) next
+    
+    # Find nearest original measured endpoints
+    left_candidates <- known_indices[known_indices < i]
+    right_candidates <- known_indices[known_indices > i]
+    
+    # Do not extrapolate beyond measured values
+    if (length(left_candidates) == 0 ||
+        length(right_candidates) == 0) {
+      next
+    }
+    
+    j <- max(left_candidates)
+    k <- min(right_candidates)
+    
+    # Interpolation fraction based on actual depth
+    fraction <- (depth[i] - depth[j]) /
+      (depth[k] - depth[j])
+    
+    # Interpolate value
+    value[i] <- (1 - fraction) * value[j] +
+      fraction * value[k]
+    
+    # Propagate uncertainty from original endpoints
+    if (
+      is.finite(uncertainty[j]) &&
+      is.finite(uncertainty[k])
+    ) {
+      
+      uncertainty[i] <- sqrt(
+        (1 - fraction)^2 * uncertainty[j]^2 +
+          fraction^2 * uncertainty[k]^2
+      )
+      
+    } else {
+      
+      uncertainty[i] <- NA_real_
+      
+    }
+  }
+  
+  return(list(
+    value = value,
+    uncertainty = uncertainty
+  ))
+}
+
+
+# --------------------------------------------------
+# MAIN INTERPOLATION LOGIC
+# --------------------------------------------------
+
+if (
+  "Dry Bulk Density (g/cm^3)" %in% names(DBD_table) &&
+  anyNA(DBD_table[["Dry Bulk Density (g/cm^3)"]])
+) {
   
   ans <- tolower(trimws(readline(
     prompt = "Do you want to interpolate missing DBD and Porosity values? (True or False) "
   )))
+  
   do_it <- isTRUE(as.logical(ans))
   
   if (do_it) {
     
-    # ---- DBD ----
-    if ("Dry Bulk Density Uncertainty (g/cm^3)" %in% names(DBD_table)) {
-      DBD_table$`Dry Bulk Density Uncertainty (g/cm^3)` <-
-        propagate_uncertainty_linear(DBD_table$`Dry Bulk Density Uncertainty (g/cm^3)`)
-    }
+    # --------------------------------------------------
+    # DEPTH VALUES
+    # --------------------------------------------------
     
-    DBD_table$`Dry Bulk Density (g/cm^3)` <-
-      na.approx(DBD_table$`Dry Bulk Density (g/cm^3)`, na.rm = FALSE)
+    depth <- DBD_table[["Mid Depth z(i) (cm)"]]
     
-    # ---- Porosity (only if columns exist) ----
+    
+    # --------------------------------------------------
+    # INTERPOLATE DRY BULK DENSITY
+    # --------------------------------------------------
+    
+    DBD_result <- interpolate_with_uncertainty(
+      
+      value = DBD_table[["Dry Bulk Density (g/cm^3)"]],
+      
+      uncertainty = DBD_table[["Dry Bulk Density Uncertainty (g/cm^3)"]],
+      
+      depth = depth
+    )
+    
+    DBD_table[["Dry Bulk Density (g/cm^3)"]] <-
+      DBD_result$value
+    
+    DBD_table[["Dry Bulk Density Uncertainty (g/cm^3)"]] <-
+      DBD_result$uncertainty
+    
+    
+    # --------------------------------------------------
+    # CALCULATE POROSITY FROM DBD
+    # --------------------------------------------------
+    
     if ("Porosity" %in% names(DBD_table)) {
       
-      if ("Porosity Uncertainty" %in% names(DBD_table)) {
-        DBD_table$`Porosity Uncertainty` <-
-          propagate_uncertainty_linear(DBD_table$`Porosity Uncertainty`)
+      if (constant_density == TRUE) {
+        
+        # Constant particle density
+        rho <- rep(particle_density, nrow(DBD_table))
+        
+        sigma_rho <- rep(particle_density_uncer, nrow(DBD_table))
+        
+      } else {
+        
+        # Variable particle density
+        rho <- DBD_table[["Particle Density (g/cm^3)"]]
+        
+        sigma_rho <- DBD_table[["Particle Density Uncertainty (g/cm^3)"]]
+        
       }
       
-      DBD_table$Porosity <- na.approx(DBD_table$Porosity, na.rm = FALSE)
+      # Recalculate porosity using interpolated DBD
+      DBD_table[["Porosity"]] <-
+        1 - DBD_table[["Dry Bulk Density (g/cm^3)"]] / rho
+      
+      # Propagate porosity uncertainty
+      DBD_table[["Porosity Uncertainty"]] <-
+        sqrt(
+          (
+            DBD_table[["Dry Bulk Density Uncertainty (g/cm^3)"]] /
+              rho
+          )^2 +
+            (
+              DBD_table[["Dry Bulk Density (g/cm^3)"]] *
+                sigma_rho / rho^2
+            )^2
+        )
+      
     }
+    
   }
 }
+
+
 print("select destination folder")
 destination_folder <- rstudioapi::selectDirectory("Select Destination Folder")
 
