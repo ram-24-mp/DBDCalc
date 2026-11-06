@@ -2,7 +2,7 @@
 # https://github.com/ram-24-mp/DBDCalc
 
 # script startup
-script_version <- "1.1"
+script_version <- "1.2"
 
 required_packages <- c(
   "jsonlite",
@@ -10,7 +10,6 @@ required_packages <- c(
   "writexl",
   "ggplot2",
   "rstudioapi",
-  "zoo"
 )
 
 min_versions <- c(
