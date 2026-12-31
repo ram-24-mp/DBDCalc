@@ -2070,14 +2070,29 @@ if (interval_constant == TRUE) {
   
   DBD_table <- array(
     data = NA,
-    dim = c(2L * n_intervals + 1L, 17),
+    dim = c(2L * n_intervals + 1L, 18L),
     dimnames = list(NULL, c(
-      "Mid Depth z(i) (cm)", "Wet Weight (g)","Wet Weight Uncertainty (g)", "Dry Weight (g)", "Dry Weight Uncertainty (g)", "Water Weight (g)", "Water Weight Uncertainty (g)",
-      "Water %","Water % Uncertainty (%)", "Estimated Sediment Volume (cm^3)", "Estimated Sediment Volume Uncertainty (cm^3)",
-      "Estimated Water Volume (cm^3)", "Estimated Water Volume Uncertainty (cm^3)", "Porosity", "Porosity Uncertainty", "Dry Bulk Density (g/cm^3)", "Dry Bulk Density Uncertainty (g/cm^3)"
+      "Mid Depth z(i) (cm)",
+      "Layer Depth zi (cm)",
+      "Wet Weight (g)",
+      "Wet Weight Uncertainty (g)",
+      "Dry Weight (g)",
+      "Dry Weight Uncertainty (g)",
+      "Water Weight (g)",
+      "Water Weight Uncertainty (g)",
+      "Water %",
+      "Water % Uncertainty (%)",
+      "Estimated Sediment Volume (cm^3)",
+      "Estimated Sediment Volume Uncertainty (cm^3)",
+      "Estimated Water Volume (cm^3)",
+      "Estimated Water Volume Uncertainty (cm^3)",
+      "Porosity",
+      "Porosity Uncertainty",
+      "Dry Bulk Density (g/cm^3)",
+      "Dry Bulk Density Uncertainty (g/cm^3)"
     ))
   )
-  #populate z information
+  
   # Construct interval boundaries and midpoints.
   boundary_depths <- seq(
     from = 0,
@@ -2088,22 +2103,26 @@ if (interval_constant == TRUE) {
   # Ensure the final boundary matches the entered core length.
   boundary_depths[length(boundary_depths)] <- core_length
   
-  boundary_rows <- seq(
+  boundary_rows <- seq.int(
     from = 1L,
     by = 2L,
     length.out = n_intervals + 1L
   )
   
-  section_rows <- seq(
+  section_rows <- seq.int(
     from = 2L,
     to = nrow(DBD_table),
     by = 2L
   )
   
-  DBD_table[boundary_rows, 1] <- boundary_depths
+  # Boundary depths go in the new layer-depth column.
+  DBD_table[boundary_rows, "Layer Depth zi (cm)"] <-
+    boundary_depths
   
-  DBD_table[section_rows, 1] <-
-    (boundary_depths[-1] + boundary_depths[-length(boundary_depths)]) / 2
+  # True interval midpoints remain in the original column.
+  DBD_table[section_rows, "Mid Depth z(i) (cm)"] <-
+    (boundary_depths[-1L] +
+       boundary_depths[-length(boundary_depths)]) / 2
 }else { # if interval thickness is variable
   
     core_length <- read_positive_number( "Enter Core Length: ")
@@ -2290,9 +2309,10 @@ if (interval_constant == TRUE) {
   
   DBD_table <- array(
     data = NA,
-    dim = c(2L * n_intervals + 1L, 17L),
+    dim = c(2L * n_intervals + 1L, 18L),
     dimnames = list(NULL, c(
       "Mid Depth z(i) (cm)",
+      "Layer Depth zi (cm)",
       "Wet Weight (g)",
       "Wet Weight Uncertainty (g)",
       "Dry Weight (g)",
@@ -2324,7 +2344,7 @@ if (interval_constant == TRUE) {
     n_segment_intervals <- intervals_per_segment[i]
     
     seg_bounds <- c(
-      start + (seq_len(n_segment_intervals) - 1) * t,
+      start + (seq_len(n_segment_intervals) - 1L) * t,
       end
     )
     
@@ -2339,23 +2359,25 @@ if (interval_constant == TRUE) {
     )
   }
   
-  # Populate boundary depths.
+  # Populate boundary and section row indices.
   boundary_rows <- seq.int(
     from = 1L,
     by = 2L,
     length.out = length(boundary_depths)
   )
   
-  DBD_table[boundary_rows, 1] <- boundary_depths
-  
-  # Populate interval midpoints.
   section_rows <- seq.int(
     from = 2L,
     to = nrow(DBD_table),
     by = 2L
   )
   
-  DBD_table[section_rows, 1] <-
+  # Boundary depths go in the new layer-depth column.
+  DBD_table[boundary_rows, "Layer Depth zi (cm)"] <-
+    boundary_depths
+  
+  # True interval midpoints remain in the original column.
+  DBD_table[section_rows, "Mid Depth z(i) (cm)"] <-
     (boundary_depths[-1L] +
        boundary_depths[-length(boundary_depths)]) / 2
 }
@@ -2481,31 +2503,41 @@ if (wet_weights ==TRUE){
   # WET/DRY WEIGHT METHOD: CALCULATIONS
   # --------------------------------------------------
   
-  DBD_table[section_rows, 2:5] <- mass_dat
+  # Assign wet/dry mass data to sediment-interval rows only.
+  DBD_table[
+    section_rows,
+    c(
+      "Wet Weight (g)",
+      "Wet Weight Uncertainty (g)",
+      "Dry Weight (g)",
+      "Dry Weight Uncertainty (g)"
+    )
+  ] <- mass_dat
   
-  # Independent measured quantities
-  W <- DBD_table[,2]
-  sigma_W <- DBD_table[,3]
+  # Independent measured quantities.
+  W <- DBD_table[["Wet Weight (g)"]]
+  sigma_W <- DBD_table[["Wet Weight Uncertainty (g)"]]
   
-  D <- DBD_table[,4]
-  sigma_D <- DBD_table[,5]
+  D <- DBD_table[["Dry Weight (g)"]]
+  sigma_D <- DBD_table[["Dry Weight Uncertainty (g)"]]
   
-  # Water mass
-  DBD_table[,6] <- W - D
+  # Water mass.
+  DBD_table[["Water Weight (g)"]] <- W - D
   
-  # Water mass uncertainty
-  DBD_table[,7] <- sqrt(sigma_W^2 + sigma_D^2)
+  # Water mass uncertainty.
+  DBD_table[["Water Weight Uncertainty (g)"]] <-
+    sqrt(sigma_W^2 + sigma_D^2)
   
-  # Water percentage
-  DBD_table[,8] <- ((W-D)/W)*100
+  # Water percentage.
+  DBD_table[["Water %"]] <- ((W - D) / W) * 100
   
-  # Water percentage uncertainty
-  DBD_table[,9] <- 100 * sqrt(
-    (D/W^2 * sigma_W)^2 +
-      (sigma_D/W)^2
+  # Water percentage uncertainty.
+  DBD_table[["Water % Uncertainty (%)"]] <- 100 * sqrt(
+    (D / W^2 * sigma_W)^2 +
+      (sigma_D / W)^2
   )
   
-  # Particle density and uncertainty
+  # Particle density and uncertainty.
   if (constant_density == TRUE) {
     
     rho <- rep(particle_density, length(W))
@@ -2515,61 +2547,96 @@ if (wet_weights ==TRUE){
     
     rho <- DBD_table[["Particle Density (g/cm^3)"]]
     
-    sigma_rho <- DBD_table[["Particle Density Uncertainty (g/cm^3)"]]
-    
+    sigma_rho <-
+      DBD_table[["Particle Density Uncertainty (g/cm^3)"]]
   }
   
-  # Sediment volume
-  DBD_table[,10] <- D/rho
+  # Sediment volume.
+  DBD_table[["Estimated Sediment Volume (cm^3)"]] <- D / rho
   
-  # Sediment volume uncertainty
-  DBD_table[,11] <- DBD_table[,10] * sqrt(
-    (sigma_D/D)^2 +
-      (sigma_rho/rho)^2
+  # Sediment volume uncertainty.
+  DBD_table[["Estimated Sediment Volume Uncertainty (cm^3)"]] <-
+    DBD_table[["Estimated Sediment Volume (cm^3)"]] *
+    sqrt(
+      (sigma_D / D)^2 +
+        (sigma_rho / rho)^2
+    )
+  
+  # Water volume (assuming water density = 1 g/cm^3).
+  DBD_table[["Estimated Water Volume (cm^3)"]] <- W - D
+  
+  # Water volume uncertainty.
+  DBD_table[["Estimated Water Volume Uncertainty (cm^3)"]] <-
+    sqrt(sigma_W^2 + sigma_D^2)
+  
+  # Total sediment + water volume.
+  T <- D / rho + (W - D)
+  
+  # Porosity.
+  DBD_table[["Porosity"]] <- (W - D) / T
+  
+  # Porosity uncertainty.
+  DBD_table[["Porosity Uncertainty"]] <- sqrt(
+    (D / (rho * T^2) * sigma_W)^2 +
+      (W / (rho * T^2) * sigma_D)^2 +
+      (D * (W - D) / (rho^2 * T^2) * sigma_rho)^2
   )
   
-  # Water volume (assuming water density = 1 g/cm^3)
-  DBD_table[,12] <- W-D
+  # Dry bulk density.
+  DBD_table[["Dry Bulk Density (g/cm^3)"]] <- D / T
   
-  # Water volume uncertainty
-  DBD_table[,13] <- sqrt(sigma_W^2 + sigma_D^2)
-  
-  # Total sediment + water volume
-  T <- D/rho + (W-D)
-  
-  # Porosity
-  DBD_table[,14] <- (W-D)/T
-  
-  # Porosity uncertainty
-  DBD_table[,15] <- sqrt(
-    (D/(rho*T^2) * sigma_W)^2 +
-      (W/(rho*T^2) * sigma_D)^2 +
-      (D*(W-D)/(rho^2*T^2) * sigma_rho)^2
-  )
-  
-  # Dry bulk density
-  DBD_table[,16] <- D/T
-  
-  # Dry bulk density uncertainty
-  DBD_table[,17] <- sqrt(
-    (D/T^2 * sigma_W)^2 +
-      (W/T^2 * sigma_D)^2 +
-      (D^2/(rho^2*T^2) * sigma_rho)^2
+  # Dry bulk density uncertainty.
+  DBD_table[["Dry Bulk Density Uncertainty (g/cm^3)"]] <- sqrt(
+    (D / T^2 * sigma_W)^2 +
+      (W / T^2 * sigma_D)^2 +
+      (D^2 / (rho^2 * T^2) * sigma_rho)^2
   )
   
 }else{
-  DBD_table <- DBD_table[, -c(2,3,6,7,8,9,10,11,12,13), drop = FALSE]
-  # insert two new columns after column 4
-  new_names <- c("Interval Thickness (cm)", "Ideal Volume (cm^3)", "Ideal Volume Uncertainty (cm^3)")
   
-  DBD_table <- cbind(
-    DBD_table[, 1:3, drop = FALSE],
-    matrix(NA, nrow = nrow(DBD_table), ncol = 3,
-           dimnames = list(NULL, new_names)),
-    DBD_table[, 4:ncol(DBD_table), drop = FALSE]
+  # Retain the two depth columns, dry-mass columns,
+  # porosity columns, and DBD columns.
+  DBD_table <- DBD_table[
+    ,
+    c(
+      "Mid Depth z(i) (cm)",
+      "Layer Depth zi (cm)",
+      "Dry Weight (g)",
+      "Dry Weight Uncertainty (g)",
+      "Porosity",
+      "Porosity Uncertainty",
+      "Dry Bulk Density (g/cm^3)",
+      "Dry Bulk Density Uncertainty (g/cm^3)"
+    ),
+    drop = FALSE
+  ]
+  
+  # Insert interval-thickness and ideal-volume columns
+  # after the dry-mass columns.
+  new_names <- c(
+    "Interval Thickness (cm)",
+    "Ideal Volume (cm^3)",
+    "Ideal Volume Uncertainty (cm^3)"
   )
   
-  DBD_table[section_rows, 2:3] <- mass_dat
+  DBD_table <- cbind(
+    DBD_table[, 1:4, drop = FALSE],
+    matrix(
+      NA_real_,
+      nrow = nrow(DBD_table),
+      ncol = 3L,
+      dimnames = list(NULL, new_names)
+    ),
+    DBD_table[, 5:ncol(DBD_table), drop = FALSE]
+  )
+  
+  DBD_table[
+    section_rows,
+    c(
+      "Dry Weight (g)",
+      "Dry Weight Uncertainty (g)"
+    )
+  ] <- mass_dat
   DBD_table[section_rows, "Interval Thickness (cm)"] <-
     diff(boundary_depths)
   
